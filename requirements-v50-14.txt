@@ -1,0 +1,15 @@
+Pillow>=10,<12
+PyMuPDF>=1.24,<2
+numpy>=1.24,<2
+openpyxl>=3.1,<4
+xlrd>=2,<3
+tkinterdnd2>=0.4,<1
+reportlab>=4,<5
+certifi
+pywin32>=306
+paddleocr==2.10.0
+paddlepaddle==2.6.2
+opencv-python<=4.10.0.84
+opencv-contrib-python<=4.10.0.84
+opencv-python-headless<=4.10.0.84
+pyinstaller>=6.11,<7
