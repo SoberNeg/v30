@@ -1,0 +1,78 @@
+name: Build LED Screen Designer V50.14 Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: ['build/v50-14-windows']
+    paths:
+      - LED_Screen_Designer_v50_14_UNIFIED.py
+      - requirements-v50-14.txt
+      - .github/workflows/build-v50-14.yml
+      - smoke_v50_14.py
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Preserve source line endings on Windows
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Verify exact source and compile
+        shell: pwsh
+        run: |
+          $actual = (Get-FileHash LED_Screen_Designer_v50_14_UNIFIED.py -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne 'e66c4dc877d5e7da8d448d6ba6ff804ac82fabfa348277c6116dc54e5a8237fd') { throw 'Source SHA256 mismatch' }
+          python -m py_compile LED_Screen_Designer_v50_14_UNIFIED.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install -r requirements-v50-14.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import tkinter, tkinterdnd2, PIL.ImageTk, fitz, openpyxl, xlrd, reportlab, certifi, win32com.client, paddle; from paddleocr import PaddleOCR; root=tkinter.Tk(); root.destroy()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build portable Windows application
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --noupx `
+            --name LED_Screen_Designer_v50_14_UNIFIED --icon app.ico --manifest app.manifest `
+            --collect-all tkinterdnd2 --collect-all paddleocr --collect-all paddle `
+            --collect-all pymupdf --collect-all PIL --collect-all reportlab `
+            --hidden-import fitz --hidden-import PIL.ImageTk --hidden-import win32com.client `
+            LED_Screen_Designer_v50_14_UNIFIED.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify Tcl Tk and EXE
+        shell: pwsh
+        run: |
+          $dir = 'dist/LED_Screen_Designer_v50_14_UNIFIED'
+          if (!(Test-Path "$dir/LED_Screen_Designer_v50_14_UNIFIED.exe")) { throw 'EXE missing' }
+          if (!(Test-Path "$dir/_internal/_tcl_data/init.tcl")) { throw 'Tcl init.tcl missing' }
+          if (!(Test-Path "$dir/_internal/_tk_data/tk.tcl")) { throw 'Tk tk.tcl missing' }
+      - name: Smoke test frozen invoice worker and startup dialog
+        shell: pwsh
+        run: python smoke_v50_14.py
+      - name: Upload Windows portable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: LED_Screen_Designer_V50_14_Windows_x64
+          path: dist/LED_Screen_Designer_v50_14_UNIFIED/
+          if-no-files-found: error
+          compression-level: 1
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: V50_14_build_diagnostics
+          path: |
+            build/LED_Screen_Designer_v50_14_UNIFIED/warn-*.txt
+            smoke-startup.png
+          if-no-files-found: ignore
