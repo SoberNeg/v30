@@ -8,6 +8,7 @@ on:
       - requirements-v50-14.txt
       - .github/workflows/build-v50-14.yml
       - smoke_v50_14.py
+      - .github/workflows/startup-windows.patch
 permissions:
   contents: read
 jobs:
@@ -27,6 +28,8 @@ jobs:
         run: |
           $actual = (Get-FileHash LED_Screen_Designer_v50_14_UNIFIED.py -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne 'e66c4dc877d5e7da8d448d6ba6ff804ac82fabfa348277c6116dc54e5a8237fd') { throw 'Source SHA256 mismatch' }
+          git apply --whitespace=nowarn .github/workflows/startup-windows.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m py_compile LED_Screen_Designer_v50_14_UNIFIED.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install dependencies
@@ -60,6 +63,12 @@ jobs:
       - name: Smoke test frozen invoice worker and startup dialog
         shell: pwsh
         run: python smoke_v50_14.py
+      - name: Diagnose startup on Windows
+        if: failure()
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          python -c "import faulthandler,runpy; faulthandler.dump_traceback_later(35, exit=True); runpy.run_path('LED_Screen_Designer_v50_14_UNIFIED.py',run_name='__main__')"
       - name: Upload Windows portable application
         uses: actions/upload-artifact@v4
         with:

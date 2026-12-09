@@ -1,0 +1,15 @@
+--- a/LED_Screen_Designer_v50_14_UNIFIED.py
++++ b/LED_Screen_Designer_v50_14_UNIFIED.py
+@@ -2330,8 +2330,10 @@
+             self._v3094_maximize()
+         except Exception:
+             pass
+-        # V20.22: root должен быть отображаемым до создания modal Toplevel.
+-        # На Windows transient-окно, привязанное к withdrawn root, могло остаться невидимым.
++        # Show the modal chooser once Windows has mapped the main Tk window.
++        self.after(150, self._run_startup_choice)
++
++    def _run_startup_choice(self):
+         self.update_idletasks()
+         try:
+             startup_action = self._show_startup_choice()
